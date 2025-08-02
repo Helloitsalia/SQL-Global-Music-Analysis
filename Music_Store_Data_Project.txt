@@ -1,0 +1,83 @@
+/* Query 1 - Top 10 Artists by Total Sales */
+SELECT ar.Name AS ArtistName,
+       COUNT(il.InvoiceLineId) AS TotalSales
+FROM InvoiceLine il
+JOIN Track t ON il.TrackId = t.TrackId
+JOIN Album al ON t.AlbumId = al.AlbumId
+JOIN Artist ar ON al.ArtistId = ar.ArtistId
+GROUP BY ar.ArtistId
+ORDER BY TotalSales DESC
+LIMIT 10;
+
+/* Query 2 – Top 10 Rock Artists by Track Count */
+SELECT ar.Name AS ArtistName, COUNT(t.TrackId) AS TrackCount
+FROM Track t
+JOIN Genre g ON t.GenreId = g.GenreId
+JOIN Album al ON t.AlbumId = al.AlbumId
+JOIN Artist ar ON al.ArtistId = ar.ArtistId
+WHERE g.Name = "Rock"
+GROUP BY ar.Name
+ORDER BY TrackCount DESC
+LIMIT 10;
+
+
+/* Query 3 – Most Popular Genre Per Country (with ties) */
+WITH GenrePurchaseCount AS (
+    SELECT 
+        c.Country,
+        g.Name AS Genre,
+        g.GenreId,
+        COUNT(*) AS Purchases
+    FROM Customer c
+    JOIN Invoice i ON c.CustomerId = i.CustomerId
+    JOIN InvoiceLine il ON i.InvoiceId = il.InvoiceId
+    JOIN Track t ON il.TrackId = t.TrackId
+    JOIN Genre g ON t.GenreId = g.GenreId
+    GROUP BY c.Country, g.GenreId, g.Name
+),
+MaxPurchasePerCountry AS (
+    SELECT 
+        Country,
+        MAX(Purchases) AS MaxPurchases
+    FROM GenrePurchaseCount
+    GROUP BY Country
+)
+SELECT 
+    gpc.Country,
+    gpc.Genre,
+    gpc.GenreId,
+    gpc.Purchases
+FROM GenrePurchaseCount gpc
+JOIN MaxPurchasePerCountry mpc
+  ON gpc.Country = mpc.Country AND gpc.Purchases = mpc.MaxPurchases
+ORDER BY gpc.Country;
+
+/* Query 4 – Top Spending Customer Per Country (with ties) */
+WITH CustomerTotals AS (
+    SELECT 
+        c.CustomerId,
+        c.FirstName,
+        c.LastName,
+        c.Country,
+        SUM(i.Total) AS TotalSpent
+    FROM Customer c
+    JOIN Invoice i ON c.CustomerId = i.CustomerId
+    GROUP BY c.CustomerId
+),
+MaxSpentPerCountry AS (
+    SELECT 
+        Country,
+        MAX(TotalSpent) AS MaxSpent
+    FROM CustomerTotals
+    GROUP BY Country
+)
+SELECT 
+    ct.Country,
+    ct.TotalSpent,
+    ct.FirstName,
+    ct.LastName,
+    ct.CustomerId
+FROM CustomerTotals ct
+JOIN MaxSpentPerCountry mpc
+  ON ct.Country = mpc.Country AND ct.TotalSpent = mpc.MaxSpent
+ORDER BY ct.Country;
